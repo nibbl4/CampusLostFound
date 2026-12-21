@@ -9,7 +9,9 @@ Requirements: JDK 17+ and the JavaFX SDK (OpenJFX). Set PATH_TO_FX to the "lib" 
 
 3) Start one or more clients (JavaFX GUI), each in its own terminal:
    java --module-path PATH_TO_FX --add-modules javafx.controls -cp out lostfound.ClientApp
-   (enter the server address, e.g. localhost, and a username)
+   (enter the server address, e.g. localhost, a username and a password)
+   The first login with a new username sets its password; later logins must use the same password.
+   Only a SHA-256 hash of the password is stored. There is no password reset in this prototype.
 
 4) Automated tests (start a fresh server first; delete the data folder before):
    java -cp out lostfound.TestRunner

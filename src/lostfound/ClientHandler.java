@@ -58,6 +58,12 @@ public class ClientHandler implements Runnable {
         String cmd = p[0];
         if (cmd.equals("LOGIN")) {
             if (p.length < 2 || p[1].trim().isEmpty()) { reply("ERR|Username required"); return; }
+            try {
+                repo.checkPassword(p[1].trim(), arg(p, 2));
+            } catch (LostFoundException e) {
+                reply("ERR|" + e.getMessage());
+                return;
+            }
             user = new User(p[1].trim());
             System.out.println("[Server] Client logged in: " + user);
             reply("OK|Welcome " + user);

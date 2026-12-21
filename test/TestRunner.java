@@ -21,8 +21,16 @@ public class TestRunner {
 
         check("T01 request before login is rejected", !veli.request("SEARCH", "", "").isOk());
         check("T02 login with empty username is rejected", !veli.request("LOGIN", "").isOk());
-        check("T03 login veli", veli.request("LOGIN", "veli").isOk());
-        check("T04 login ali (second client)", ali.request("LOGIN", "ali").isOk());
+        check("T03 login veli", veli.request("LOGIN", "veli", "pw").isOk());
+        check("T04 login ali (second client)", ali.request("LOGIN", "ali", "pw").isOk());
+
+        // passwords: the first login of "veli" (T03) set his password to "pw"
+        ServerConnection other = new ServerConnection("localhost", Server.PORT, s -> { });
+        check("T31 login without password is rejected", !other.request("LOGIN", "veli").isOk());
+        check("T32 login with wrong password is rejected", !other.request("LOGIN", "veli", "wrong").isOk());
+        check("T33 login with correct password from another client is accepted",
+              other.request("LOGIN", "veli", "pw").isOk());
+        other.close();
 
         ServerConnection.Response r = veli.request("REPORT_LOST", "Blue Wallet", "Wallet", "Leather", "Library");
         check("T05 report lost item", r.isOk() && r.getMessage().contains("ID 1"));
@@ -79,7 +87,7 @@ public class TestRunner {
             threads[t] = new Thread(() -> {
                 try {
                     ServerConnection c = new ServerConnection("localhost", Server.PORT, s -> { });
-                    c.request("LOGIN", "user" + n);
+                    c.request("LOGIN", "user" + n, "pw");
                     for (int i = 0; i < 20; i++) c.request("REPORT_LOST", "Item" + n + "_" + i, "Other", "d", "Campus");
                     c.close();
                 } catch (Exception e) { e.printStackTrace(); }

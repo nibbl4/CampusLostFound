@@ -28,6 +28,8 @@ public class ItemRepository {
     private final Map<Integer, Item> items = new HashMap<>();
     private final List<Claim> claims = new ArrayList<>();
     private final List<Donation> donations = new ArrayList<>();
+    /** username -> SHA-256 hash of the password (the password itself is never stored). */
+    private final Map<String, String> passwordHashes = new HashMap<>();
     private int nextId = 1;
     private final Path file;
 
@@ -172,6 +174,40 @@ public class ItemRepository {
         }
     }
 
+    // ---------- passwords ----------
+
+    /**
+     * The first login with a new username sets its password;
+     * every later login with that username must use the same password.
+     */
+    public synchronized void checkPassword(String username, String password) throws LostFoundException {
+        if (password == null || password.isEmpty()) {
+            throw new LostFoundException("Password required");
+        }
+        String hash = sha256(username + ":" + password);
+        String saved = passwordHashes.get(username);
+        if (saved == null) {
+            passwordHashes.put(username, hash);
+            save();
+        } else if (!saved.equals(hash)) {
+            throw new LostFoundException("Wrong password");
+        }
+    }
+
+    private static String sha256(String text) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder();
+            for (byte b : digest) {
+                hex.append(String.format("%02x", b));
+            }
+            return hex.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
+        }
+    }
+
     // ---------- persistence ----------
 
     private void save() throws LostFoundException {
@@ -186,6 +222,7 @@ public class ItemRepository {
                 out.writeObject(new ArrayList<>(items.values()));
                 out.writeObject(new ArrayList<>(claims));
                 out.writeObject(new ArrayList<>(donations));
+                out.writeObject(new HashMap<>(passwordHashes));
             }
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
@@ -206,8 +243,9 @@ public class ItemRepository {
             claims.addAll((List<Claim>) in.readObject());
             try {
                 donations.addAll((List<Donation>) in.readObject());
+                passwordHashes.putAll((Map<String, String>) in.readObject());
             } catch (java.io.EOFException e) {
-                // data file written by the previous version: no donation list yet
+                // data file written by a previous version: no donation list and/or no passwords yet
             }
             System.out.println("[Repository] Loaded " + items.size() + " item(s) from " + file);
         } catch (IOException | ClassNotFoundException e) {

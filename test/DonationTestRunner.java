@@ -38,9 +38,9 @@ public class DonationTestRunner {
         ServerConnection veli = new ServerConnection("localhost", Server.PORT, veliNotes::add);
         ServerConnection ayse = new ServerConnection("localhost", Server.PORT, ayseNotes::add);
         ServerConnection mehmet = new ServerConnection("localhost", Server.PORT, mehmetNotes::add);
-        veli.request("LOGIN", "veli");
-        ayse.request("LOGIN", "ayse");
-        mehmet.request("LOGIN", "mehmet");
+        veli.request("LOGIN", "veli", "pw");
+        ayse.request("LOGIN", "ayse", "pw");
+        mehmet.request("LOGIN", "mehmet", "pw");
 
         int coat = idOf(veli.request("REGISTER_FOUND", "Black Coat", "Clothing", "Winter coat", "Cafeteria"));
         int scarf = idOf(veli.request("REGISTER_FOUND", "Red Scarf", "Clothing", "Wool", "Gym"));

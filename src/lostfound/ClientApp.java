@@ -17,6 +17,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.control.PasswordField;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
@@ -114,10 +115,13 @@ public class ClientApp extends Application {
     private void showLogin() {
         TextField host = new TextField("localhost");
         TextField user = new TextField();
+        PasswordField password = new PasswordField();
         Button connect = new Button("Connect");
         connect.setDefaultButton(true);
         connect.setOnAction(e -> {
             if (user.getText().trim().isEmpty()) { error("Enter a username"); return; }
+            if (password.getText().isEmpty()) { error("Enter a password"); return; }
+            String pass = password.getText();
             String address = host.getText().trim();
             username = user.getText().trim();
             // opening the socket can take time, so it runs on a background thread, not the JavaFX thread
@@ -126,14 +130,15 @@ public class ClientApp extends Application {
                     notifications.add(0, msg);
                     onNotification.run();
                 }));
-                return connection.request("LOGIN", username);
+                return connection.request("LOGIN", username, pass);
             }, r -> {
                 if (r.isOk()) showDashboard();
                 else { connection.close(); error(r.getMessage()); }
             });
         });
         VBox root = new VBox(title("Campus Lost and Found"), new Label("Server address"), host,
-                new Label("Username"), user, connect);
+                new Label("Username"), user,
+                new Label("Password (the first login with a new username sets it)"), password, connect);
         root.setMaxWidth(400);
         root.setAlignment(Pos.CENTER_LEFT);
         setScreen(root);
