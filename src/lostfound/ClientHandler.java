@@ -67,6 +67,12 @@ public class ClientHandler implements Runnable {
             user = new User(p[1].trim());
             System.out.println("[Server] Client logged in: " + user);
             reply("OK|Welcome " + user);
+            // Reminder: claims that arrived on the user's found items (also while the user was offline).
+            for (Item item : repo.getItemsWithPendingClaims(user.getUsername())) {
+                server.getProcessor().submit(new Event("Item #" + item.getId() + " (" + item.getName() + ") has "
+                    + repo.getClaims(item.getId()).size() + " ownership claim(s) waiting for your decision",
+                    user.getUsername()));
+            }
             return;
         }
         if (user == null) { reply("ERR|Login first"); return; }

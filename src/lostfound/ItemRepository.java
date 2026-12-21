@@ -10,8 +10,10 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Storage shared by all client handler threads.
@@ -20,16 +22,19 @@ import java.util.Map;
 public class ItemRepository {
     /**
      * Waiting period before an unclaimed found item goes to the donation list.
-     * Default: 5 years after it was registered (Turkish Civil Code, Art. 771).
-     * For demos and tests the server can be started with -Ddonation.seconds=60 (any number of seconds).
+     * Real rule: 5 years after it was registered (Turkish Civil Code, Art. 771) - see donationDate().
+     * Demo: 180 seconds (3 minutes) by default, so that the feature can be shown live.
+     * It can still be changed when starting the server, e.g. -Ddonation.seconds=2 for the tests.
      */
-    private static final Long DONATION_SECONDS = Long.getLong("donation.seconds");
+    private static final Long DONATION_SECONDS = Long.getLong("donation.seconds", 180L);
 
     private final Map<Integer, Item> items = new HashMap<>();
     private final List<Claim> claims = new ArrayList<>();
     private final List<Donation> donations = new ArrayList<>();
     /** username -> SHA-256 hash of the password (the password itself is never stored). */
     private final Map<String, String> passwordHashes = new HashMap<>();
+    /** IDs of donation items already announced to the users (kept in memory only, not saved). */
+    private final Set<Integer> announcedDonations = new HashSet<>();
     private int nextId = 1;
     private final Path file;
 
@@ -116,9 +121,9 @@ public class ItemRepository {
 
     /** Date and time from which a found item may be given to a person in need. */
     public static LocalDateTime donationDate(Item item) {
-        return DONATION_SECONDS != null
-            ? item.getReportedAt().plusSeconds(DONATION_SECONDS)
-            : item.getReportedAt().plusYears(5);
+        // Real deployment (5 years): uncomment the next line and delete the demo line below.
+        // return item.getReportedAt().plusYears(5);
+        return item.getReportedAt().plusSeconds(DONATION_SECONDS);   // demo: 180 seconds
     }
 
     /** Only found items that are still waiting for their owner after the waiting period are listed. */
@@ -136,6 +141,17 @@ public class ItemRepository {
             }
         }
         result.sort((a, b) -> Integer.compare(a.getId(), b.getId()));
+        return result;
+    }
+
+    /** Items that entered the donation list since the last call; each item is returned only once. */
+    public synchronized List<Item> takeNewDonationItems() {
+        List<Item> result = new ArrayList<>();
+        for (Item item : getDonationItems()) {
+            if (announcedDonations.add(item.getId())) {
+                result.add(item);
+            }
+        }
         return result;
     }
 
@@ -165,6 +181,20 @@ public class ItemRepository {
                 result.add(c);
             }
         }
+        return result;
+    }
+
+    /** The user's FOUND items that have ownership claims waiting for a decision (reminder at login). */
+    public synchronized List<Item> getItemsWithPendingClaims(String username) {
+        List<Item> result = new ArrayList<>();
+        for (Item item : items.values()) {
+            if (item.getReporter().getUsername().equals(username)
+                    && item.getStatus() == Status.FOUND
+                    && !getClaims(item.getId()).isEmpty()) {
+                result.add(item);
+            }
+        }
+        result.sort((a, b) -> Integer.compare(a.getId(), b.getId()));
         return result;
     }
 

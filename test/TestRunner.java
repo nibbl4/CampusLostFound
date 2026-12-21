@@ -62,6 +62,21 @@ public class TestRunner {
         check("T19 claim without message is rejected", !ali.request("CLAIM", "2", "").isOk());
         check("T20 claim on FOUND item", ali.request("CLAIM", "2", "It has a scratch on the handle").isOk());
 
+        // reminder at login: veli logs in again (e.g. after being offline) and is told about the claim
+        List<String> veliAgainNotes = new CopyOnWriteArrayList<>();
+        List<String> aliAgainNotes = new CopyOnWriteArrayList<>();
+        ServerConnection veliAgain = new ServerConnection("localhost", Server.PORT, veliAgainNotes::add);
+        ServerConnection aliAgain = new ServerConnection("localhost", Server.PORT, aliAgainNotes::add);
+        veliAgain.request("LOGIN", "veli", "pw");
+        aliAgain.request("LOGIN", "ali", "pw");
+        TimeUnit.MILLISECONDS.sleep(500);
+        check("T34 reporter is reminded of waiting claims at login",
+              veliAgainNotes.stream().anyMatch(n -> n.contains("Item #2 (Black Umbrella) has 1 ownership claim(s)")));
+        check("T35 other users do not get the reminder",
+              aliAgainNotes.stream().noneMatch(n -> n.contains("waiting for your decision")));
+        veliAgain.close();
+        aliAgain.close();
+
         check("T21 reporter updates status to RETURNED", veli.request("UPDATE_STATUS", "2", "returned").isOk());
         r = ali.request("DETAILS", "2");
         check("T22 new status visible to other client", String.join("\n", r.getData()).contains("Status: RETURNED"));
@@ -75,6 +90,14 @@ public class TestRunner {
 
         check("T27 RETURNED item cannot go back to LOST", !veli.request("UPDATE_STATUS", "2", "LOST").isOk());
         check("T28 LOST item can become FOUND", veli.request("UPDATE_STATUS", "1", "FOUND").isOk());
+        List<String> veliLaterNotes = new CopyOnWriteArrayList<>();
+        ServerConnection veliLater = new ServerConnection("localhost", Server.PORT, veliLaterNotes::add);
+        veliLater.request("LOGIN", "veli", "pw");
+        TimeUnit.MILLISECONDS.sleep(500);
+        check("T36 no reminder once the item is RETURNED",
+              veliLaterNotes.stream().noneMatch(n -> n.contains("waiting for your decision")));
+        veliLater.close();
+
         check("T29 reporter sees claims in item details",
               String.join("\n", veli.request("DETAILS", "2").getData()).contains("Claim by ali"));
         check("T30 other users do not see the claims",

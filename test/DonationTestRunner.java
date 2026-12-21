@@ -96,6 +96,15 @@ public class DonationTestRunner {
         for (Thread t : threads) t.join();
         check("D15 simultaneous take: exactly one user receives the item", winners.get() == 1);
 
+        // ---- automatic announcement (the server checks every 5 seconds)
+        int umbrella = idOf(veli.request("REGISTER_FOUND", "Blue Umbrella", "Accessories", "", "Library"));
+        TimeUnit.SECONDS.sleep(WAIT_SECONDS + 6);
+        check("D16 users are notified when an item enters the donation list",
+              mehmetNotes.stream().anyMatch(n -> n.contains("New item in Donation Items: #" + umbrella + " ")));
+        TimeUnit.SECONDS.sleep(6);
+        check("D17 each item is announced only once",
+              mehmetNotes.stream().filter(n -> n.contains("New item in Donation Items: #" + umbrella + " ")).count() == 1);
+
         veli.close();
         ayse.close();
         mehmet.close();

@@ -18,6 +18,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
@@ -295,7 +296,7 @@ public class ClientApp extends Application {
         back.setOnAction(e -> showDashboard());
 
         VBox root = new VBox(title("Donation Items"),
-                new Label("Found items whose owner did not come forward within the legal period (5 years)."),
+                new Label("Found items whose owner did not come forward within the waiting period (5 years by law; 3 minutes in this demo)."),
                 new Label("Anyone in need can take one. First come, first served."),
                 count, table, new HBox(10, take, refresh, back));
         setScreen(root);
@@ -333,7 +334,12 @@ public class ClientApp extends Application {
         }));
         back.setOnAction(e -> showSearch());
 
-        VBox root = new VBox(title("Item Details"), details,
+        // The details can get long (many claims), so they scroll inside a fixed-height box.
+        ScrollPane detailsBox = new ScrollPane(details);
+        detailsBox.setFitToWidth(true);
+        detailsBox.setPrefHeight(200);
+
+        VBox root = new VBox(title("Item Details"), detailsBox,
                 new Label("Change status (reporter only; RETURNED is final)"), new HBox(10, status, update),
                 new Label("Ownership claim (FOUND items only)"), claim, submitClaim, back);
         setScreen(root);
